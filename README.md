@@ -26,6 +26,8 @@ Start the API with `java -jar target/payment-dispute-operations-1.0.0.jar`. Run 
 | POST /cases/{id}/approve | Send reviewer and the reviewed evidence array. A stale or incomplete packet returns 409. |
 | GET /simulator/receipts | Inspect accepted packets and receipts in the simulator ledger. |
 
+For a terminal review, run `python3 scripts/review.py` to list cases by deadline. Then run `python3 scripts/review.py CASE_ID` to inspect the evidence and approve the displayed packet. Press Enter at the name prompt to leave the case open.
+
 ### Recovery contract
 
 Inbox insertion and projection are one transaction. A reused event ID must carry the same envelope. Facts are full entity snapshots with monotonic revisions. Evidence updates and approval serialize by payment, and approval copies the reviewed packet into the durable job's case. An absent refund means no refund event is known. Payment, order and delivery proof are mandatory.

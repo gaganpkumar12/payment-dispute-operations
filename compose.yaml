@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: disputes
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    ports: ["127.0.0.1:${DB_PORT:-55431}:5432"]
+    volumes: [cases:/var/lib/postgresql/data]
+volumes:
+  cases: {}

@@ -1,0 +1,31 @@
+{
+  "scope": "Disposable local PostgreSQL 16 with synthetic data",
+  "scenarios": {
+    "facts_before": 3,
+    "facts_after": 4,
+    "sent_packets": 1,
+    "history": [
+      "OPEN",
+      "QUEUED",
+      "REVIEW_REQUIRED",
+      "QUEUED",
+      "ATTEMPT",
+      "DELIVERY_PARKED"
+    ]
+  },
+  "worker_crash": {
+    "case": "case-1c36db49f52a",
+    "cases": 1,
+    "attempts": 2,
+    "accepted": 1,
+    "audit": [
+      "OPEN",
+      "QUEUED",
+      "ATTEMPT",
+      "FOLLOW_UP_REQUIRED",
+      "ATTEMPT",
+      "SUBMITTED"
+    ],
+    "receipt": "596f7c0d-5d2f-47dc-b00c-be8feafdc848"
+  }
+}

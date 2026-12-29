@@ -86,13 +86,15 @@ def demo():
             assert json.loads(receipt["evidence"]) == packet
             assert api(detail)["state"] == "QUEUED"
             print("Worker exited 73. Processor has accepted the approved packet. Local job is still QUEUED.")
+            event("refund","refund-" + group,3,{"status":"settled","amountMinor":1600,"currency":"INR"})
+            assert api(detail)["approved_evidence"] == packet and api(detail)["evidence_changed"]
             launch(*args)
             until(lambda: api(detail)["state"] == "SUBMITTED")
             result = api(detail)
             assert len(receipts()) == 1 and result["receipt"] == receipt["receipt"]
             assert len([r for r in api("/cases") if r["id"] == case]) == 1
             actions = [r["action"] for r in result["audit"]]
-            assert actions == ["OPEN","QUEUED","ATTEMPT","ATTEMPT","SUBMITTED"], actions
+            assert actions == ["OPEN","QUEUED","ATTEMPT","FOLLOW_UP_REQUIRED","ATTEMPT","SUBMITTED"], actions
             print(json.dumps(dict(case=case, cases=1, attempts=2, accepted=1, audit=actions,
                                   receipt=result["receipt"]), indent=2))
         except BaseException:

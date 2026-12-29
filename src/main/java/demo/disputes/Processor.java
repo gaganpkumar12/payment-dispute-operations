@@ -39,6 +39,13 @@ public class Processor {
         return Map.of("receipt",receipt.toString());
     }
 
+    @GetMapping("/receipts/{id}")
+    public Map<String,Object> lookup(@PathVariable String id) {
+        var found=db.queryForList("select receipt::text,packet::text as evidence from processor_acceptance where idempotency_key=?",id);
+        Cases.require(!found.isEmpty(),HttpStatus.NOT_FOUND,"No recorded receipt");
+        return found.getFirst();
+    }
+
     @GetMapping("/receipts")
     public List<Map<String,Object>> receipts() {
         return db.queryForList("select idempotency_key,receipt,packet::text as evidence,accepted_at from processor_acceptance order by accepted_at");

@@ -23,3 +23,9 @@ create table if not exists processor_acceptance (
   idempotency_key text primary key, receipt uuid not null, packet jsonb not null,
   accepted_at timestamptz not null default clock_timestamp()
 );
+
+create table if not exists approval_history (
+ seq bigserial primary key, case_id text not null references dispute,
+ reviewer text not null, packet jsonb not null, approved_at timestamptz not null default clock_timestamp()
+);
+alter table submission_job add column if not exists parked_reason text;

@@ -34,7 +34,7 @@ public class Cases {
         return s != null && !s.isBlank() && s.length() <= 200;
     }
 
-    private void lockPayment(String payment) {
+    void lockPayment(String payment) {
         db.queryForList("select pg_advisory_xact_lock(hashtextextended(?,0))", payment);
     }
 
@@ -80,6 +80,13 @@ public class Cases {
                 require(consistent, HttpStatus.CONFLICT, "Fact identity or version collision");
                 return Map.of("result", "unchanged");
             }
+            // The payment lock orders this check against the first dispatch claim.
+            db.update("""
+                insert into audit(case_id,action,detail)
+                select d.id,'FOLLOW_UP_REQUIRED',? from dispute d
+                left join submission_job j on j.case_id=d.id
+                where d.payment=? and (d.state='SUBMITTED' or (d.state='QUEUED' and j.attempts>0))
+                """, event.kind + "/" + event.entity + " revision " + event.revision, event.payment);
         }
         return Map.of("result", "recorded");
     }
@@ -114,22 +121,36 @@ public class Cases {
         return rows.getFirst();
     }
 
-    private JsonNode evidence(String payment) {
+    JsonNode evidence(String payment) {
         String packet = db.queryForObject("""
             select coalesce(jsonb_agg(jsonb_build_object('kind',kind,'entity',entity,'revision',revision,'body',body)
                 order by kind,entity),'[]')::text from fact where payment=?
             """, String.class, payment);
-        try {
-            return json.readTree(packet);
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException(e);
-        }
+        return packet(packet);
     }
 
+    JsonNode packet(String text) {
+        try { return json.readTree(text); }
+        catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ, readOnly=true)
     @GetMapping("/cases/{id}")
     public Map<String,Object> detail(@PathVariable String id) {
         var result = row(id);
-        result.put("evidence", evidence((String)result.get("payment")));
+        JsonNode current = evidence((String)result.get("payment"));
+        result.put("evidence",current);
+        String approved = db.queryForObject("select approved::text from dispute where id=?",String.class,id);
+        if (approved!=null) {
+            JsonNode frozen = packet(approved);
+            result.put("approved_evidence",frozen);
+            result.put("evidence_changed",!current.equals(frozen));
+        }
+        var history=db.queryForList("select seq,approved_at,reviewer,packet::text from approval_history where case_id=? order by seq", id);
+        history.forEach(h -> h.put("packet",packet((String)h.get("packet"))));
+        result.put("approvals",history);
+        var pending=db.queryForList("select attempts,next_run,parked_reason from submission_job where case_id=?",id);
+        if (!pending.isEmpty()) result.put("delivery",pending.getFirst());
         result.put("audit", db.queryForList("select seq,at,action,detail from audit where case_id=? order by seq", id));
         return result;
     }
@@ -150,6 +171,7 @@ public class Cases {
             where id=? and state='OPEN' and deadline>clock_timestamp()
             """, current.toString(), approval.reviewer, id);
         require(changed == 1, HttpStatus.CONFLICT, "Case closed, queued or past deadline");
+        db.update("insert into approval_history(case_id, reviewer, packet) values(?,?,?::jsonb)",id,approval.reviewer,current.toString());
         db.update("insert into submission_job(case_id) values(?)", id);
         audit(id,"QUEUED",approval.reviewer);
         return Map.of("state","QUEUED");

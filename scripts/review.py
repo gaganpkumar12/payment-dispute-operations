@@ -24,6 +24,23 @@ def main():
     print("Case",case["id"],"·",case["state"],"· deadline",case["deadline"])
     packet = case["evidence"]
     print(json.dumps(packet,indent=2))
+    for approval in case.get("approvals", []):
+        print("Approval", approval["approved_at"], "by", approval["reviewer"], "· facts", len(approval["packet"]))
+    if case.get("receipt"):
+        print("Processor receipt", case["receipt"])
+    if case.get("evidence_changed"):
+        def versions(items):
+            return {(f["kind"],f["entity"]):f["revision"] for f in items}
+        old, current = versions(case["approved_evidence"]), versions(packet)
+        for key in sorted(old.keys() | current.keys()):
+            if old.get(key) != current.get(key):
+                print(*key, "· revision", old.get(key, "absent"), "→", current.get(key, "absent"))
+        if any(a["action"]=="FOLLOW_UP_REQUIRED" for a in case["audit"]):
+            print("Follow up on later evidence. The dispatched packet remains fixed.")
+        print("Evidence changed since approval. Previously approved packet:")
+        print(json.dumps(case["approved_evidence"],indent=2))
+    if case.get("delivery",{}).get("parked_reason"):
+        print("Escalate to operator:",case["delivery"]["parked_reason"])
     if case["state"] != "OPEN":
         return
     missing = {"order","payment","delivery"} - {fact["kind"] for fact in packet}
